@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Kleymore</title>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;background:#000;color:#e8e6df;font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.screen{position:fixed;inset:0;display:none;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
+.screen.on{display:flex}
+#setup{flex-direction:column;gap:14px;overflow-y:auto;background:#0f110d}
+h1{font:400 34px/1.05 'Black Ops One',Impact,sans-serif;color:#ff3b1f}
+.sub{color:#9a9a8c;font-size:14px}
+.preview{position:relative;aspect-ratio:4/3;max-height:38vh;background:#1b1e17;border:2px solid #2c3124;border-radius:12px;overflow:hidden;flex:none}
+#pv{position:absolute;inset:0;width:100%;height:100%}
+.meter{position:absolute;left:10px;right:10px;bottom:10px;height:10px;background:#000a;border-radius:5px}
+.meter i{display:block;height:100%;width:0;border-radius:5px;background:#7bd34a;transition:width .08s}
+.meter i.hot{background:#ff3b1f}
+.meter b{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:#fff}
+.tag{position:absolute;left:10px;top:8px;font-size:13px;background:#000a;padding:2px 8px;border-radius:6px}
+.row{display:flex;flex-direction:column;gap:6px}
+label{font-weight:600;font-size:14px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-height:44px;border:2px solid #2c3124;background:#1b1e17;color:#e8e6df;border-radius:10px;font:600 15px Inter,sans-serif}
+.seg button.sel{border-color:#ff3b1f;background:#3a120b}
+input[type=range]{width:100%;accent-color:#ff3b1f;height:32px}
+#arm{flex:none;min-height:64px;border:0;border-radius:14px;background:#ff3b1f;color:#1a0500;font:400 26px 'Black Ops One',Impact,sans-serif;margin-top:auto}
+#help{display:none;flex-direction:column;gap:8px;background:#2a1209;border:2px solid #ff3b1f;border-radius:12px;padding:12px 14px;font-size:14px;flex:none}
+#help.on{display:flex}
+#help b{color:#ff8a6b}
+#help ol{padding-left:20px}
+#retry{min-height:44px;border:0;border-radius:10px;background:#ff3b1f;color:#1a0500;font:600 15px Inter,sans-serif}
+#install{display:none;min-height:44px;border:2px solid #ff3b1f;border-radius:10px;background:transparent;color:#ff8a6b;font:600 15px Inter,sans-serif;flex:none}
+#countdown{align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#000}
+#cd{font:400 160px/1 'Black Ops One',Impact,sans-serif;color:#ff3b1f}
+#countdown p{color:#777;font-size:14px}
+#armed{background:#000}
+#dot{position:absolute;right:16px;bottom:16px;width:5px;height:5px;border-radius:50%;background:#5a0000;animation:blink 2s infinite}
+@keyframes blink{50%{opacity:.1}}
+#boom{background:#000;padding:0}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#after{position:absolute;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));display:none;gap:10px;justify-content:center;padding:0 18px}
+#after button{flex:1;max-width:220px;min-height:54px;border-radius:12px;border:2px solid #fff;background:#000b;color:#fff;font:600 17px Inter,sans-serif}
+#v{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+
+<section id="setup" class="screen on">
+  <h1>KLEYMORE</h1>
+  <p class="sub">Pose le téléphone debout, la caméra vers le passage. Volume à fond, mode silencieux coupé.</p>
+  <div class="preview">
+    <canvas id="pv"></canvas>
+    <span class="tag">Test du détecteur : bouge devant</span>
+    <div class="meter"><i id="lvl"></i><b></b></div>
+  </div>
+  <div id="help">
+    <b id="helpTitle">Caméra bloquée</b>
+    <div id="helpBody"></div>
+    <button id="retry">Autoriser la caméra</button>
+  </div>
+  <button id="install">Installer l'application</button>
+  <div class="row">
+    <label>Caméra</label>
+    <div class="seg" data-k="cam">
+      <button data-v="user" class="sel">Avant (écran visible)</button>
+      <button data-v="environment">Arrière</button>
+    </div>
+  </div>
+  <div class="row">
+    <label>Sensibilité : <span id="sv">6</span>/10</label>
+    <input id="sens" type="range" min="1" max="10" value="6">
+  </div>
+  <div class="row">
+    <label>Délai pour s'éloigner</label>
+    <div class="seg" data-k="delay">
+      <button data-v="5">5 s</button>
+      <button data-v="10" class="sel">10 s</button>
+      <button data-v="20">20 s</button>
+    </div>
+  </div>
+  <button id="arm">ARMER</button>
+</section>
+
+<section id="countdown" class="screen">
+  <div id="cd">10</div>
+  <p>Touchez l'écran pour annuler</p>
+</section>
+
+<section id="armed" class="screen"><div id="dot"></div></section>
+
+<section id="boom" class="screen">
+  <canvas id="fx"></canvas>
+  <div id="after"><button id="again">Réarmer</button><button id="menu">Réglages</button></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const video=$('v'),pv=$('pv'),pctx=pv.getContext('2d');
+const S=document.createElement('canvas');S.width=64;S.height=48;
+const sctx=S.getContext('2d',{willReadFrequently:true});
+// part de pixels qui doivent changer pour déclencher, selon la sensibilité 1→10
+const FR=[.14,.10,.075,.055,.04,.03,.022,.015,.01,.006];
+let facing='user',delay=10,sens=6,stream=null,prev=null,state='setup',hits=0,frames=0;
+let ac=null,wake=null,timer=null,noiseBuf=null;
+
+try{const s=JSON.parse(localStorage.getItem('mine')||'{}');
+  if(s.facing)facing=s.facing;if(s.delay)delay=s.delay;if(s.sens)sens=s.sens;}catch(e){}
+const save=()=>{try{localStorage.setItem('mine',JSON.stringify({facing,delay,sens}))}catch(e){}};
+for(const seg of document.querySelectorAll('.seg')){
+  const cur=seg.dataset.k==='cam'?facing:String(delay);
+  for(const b of seg.children)b.classList.toggle('sel',b.dataset.v===cur);
+}
+$('sens').value=sens;$('sv').textContent=sens;
+
+function show(id){for(const s of document.querySelectorAll('.screen'))s.classList.toggle('on',s.id===id)}
+function sizePreview(){pv.width=pv.clientWidth;pv.height=pv.clientHeight}
+addEventListener('resize',sizePreview);
+
+async function startCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  prev=null;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:320},height:{ideal:240}},audio:false});
+    video.srcObject=stream;await video.play();$('help').classList.remove('on');
+  }catch(e){showHelp(e)}
+  sizePreview();
+}
+
+function showHelp(e){
+  const local=!window.isSecureContext||!navigator.mediaDevices;
+  let title,body;
+  if(local){
+    title="Page ouverte depuis un fichier";
+    body="Chrome ne donne pas la caméra à un fichier ouvert depuis le téléphone. Ouvre l'appli depuis son lien <b>https://</b> (une fois en ligne), puis installe-la.";
+  }else if(e&&e.name==='NotAllowedError'){
+    title="Caméra bloquée";
+    body="<ol><li>Touche l'icône à gauche de l'adresse (en haut).</li><li><b>Autorisations</b> → <b>Caméra</b> → <b>Autoriser</b>.</li><li>Si c'est déjà autorisé : Paramètres Android → Applications → Chrome → Autorisations → Appareil photo → Autoriser.</li><li>Reviens ici et touche le bouton.</li></ol>";
+  }else if(e&&(e.name==='NotReadableError'||e.name==='AbortError')){
+    title="Caméra occupée";
+    body="Une autre appli utilise la caméra. Ferme-la, puis touche le bouton.";
+  }else{
+    title="Caméra introuvable";
+    body="Essaie l'autre caméra dans les réglages, puis touche le bouton.";
+  }
+  $('helpTitle').textContent=title;$('helpBody').innerHTML=body;
+  $('retry').style.display=local?'none':'';
+  $('help').classList.add('on');
+}
+$('retry').addEventListener('click',()=>startCam());
+
+function motion(){
+  if(video.readyState<2)return 0;
+  sctx.drawImage(video,0,0,64,48);
+  const d=sctx.getImageData(0,0,64,48).data,n=3072,g=new Uint8Array(n);
+  let c=0;
+  for(let i=0,j=0;j<n;i+=4,j++){
+    g[j]=(d[i]+2*d[i+1]+d[i+2])>>2;
+    if(prev&&Math.abs(g[j]-prev[j])>28)c++;
+  }
+  const had=!!prev;prev=g;return had?c/n:0;
+}
+
+function loop(){
+  const f=motion();
+  if(state==='setup'&&video.readyState>=2){
+    pctx.save();
+    if(facing==='user'){pctx.translate(pv.width,0);pctx.scale(-1,1)}
+    pctx.drawImage(video,0,0,pv.width,pv.height);
+    pctx.restore();
+    const p=Math.min(100,f/FR[sens-1]*50);
+    $('lvl').style.width=p+'%';$('lvl').classList.toggle('hot',p>=50);
+  }else if(state==='armed'){
+    frames++;
+    if(frames>12){ // laisse l'exposition de la caméra se stabiliser
+      if(f>FR[sens-1]){if(++hits>=2)explode()}else hits=0;
+    }
+  }
+}
+setInterval(loop,70);
+
+for(const seg of document.querySelectorAll('.seg'))seg.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  for(const x of seg.children)x.classList.toggle('sel',x===b);
+  if(seg.dataset.k==='cam'){facing=b.dataset.v;startCam()}else delay=+b.dataset.v;
+  save();
+});
+$('sens').addEventListener('input',e=>{sens=+e.target.value;$('sv').textContent=sens;save()});
+
+/* ---------- son ---------- */
+function unlockAudio(){
+  if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();
+  ac.resume();
+  const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start();
+}
+function beep(f,d,v){
+  if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.value=f;g.gain.value=v||.12;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);
+}
+function boomSound(){
+  if(!ac)return;
+  const a=ac,t=a.currentTime+.01;
+  if(!noiseBuf){
+    const L=a.sampleRate*5;noiseBuf=a.createBuffer(1,L,a.sampleRate);
+    const c=noiseBuf.getChannelData(0);for(let i=0;i<L;i++)c[i]=Math.random()*2-1;
+  }
+  const comp=a.createDynamicsCompressor();
+  comp.threshold.value=-8;comp.knee.value=0;comp.ratio.value=20;comp.attack.value=.001;comp.release.value=.25;
+  comp.connect(a.destination);
+  const sh=a.createWaveShaper(),k=new Float32Array(1024);
+  for(let i=0;i<1024;i++){const v=i/512-1;k[i]=Math.tanh(v*4)}
+  sh.curve=k;sh.connect(comp);
+  const hit=(at,amp,len,f0)=>{
+    const s=a.createBufferSource();s.buffer=noiseBuf;
+    const lp=a.createBiquadFilter();lp.type='lowpass';
+    lp.frequency.setValueAtTime(f0,at);lp.frequency.exponentialRampToValueAtTime(110,at+len*.8);
+    const g=a.createGain();g.gain.setValueAtTime(.0001,at);
+    g.gain.linearRampToValueAtTime(amp,at+.006);g.gain.exponentialRampToValueAtTime(.0005,at+len);
+    s.connect(lp).connect(g).connect(sh);s.start(at,Math.random()*.5);s.stop(at+len);
+  };
+  hit(t,3,4.5,8000);hit(t+.17,1.4,2.2,3500);hit(t+.5,.8,2.8,1500);
+  const o=a.createOscillator(),og=a.createGain();o.type='sine';
+  o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(28,t+.9);
+  og.gain.setValueAtTime(4,t);og.gain.exponentialRampToValueAtTime(.001,t+2);
+  o.connect(og).connect(sh);o.start(t);o.stop(t+2.1);
+}
+
+/* ---------- armement ---------- */
+async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state!=='setup')keepAwake()});
+
+function countdown(){
+  state='count';show('countdown');let n=delay;$('cd').textContent=n;beep(880,.08);
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    n--;
+    if(n<=0){clearInterval(timer);arm()}
+    else{$('cd').textContent=n;beep(n<=3?1300:880,.08)}
+  },1000);
+}
+function arm(){state='armed';frames=0;hits=0;prev=null;show('armed');beep(1800,.2,.08)}
+
+$('arm').addEventListener('click',async()=>{
+  unlockAudio();
+  if(!stream)await startCam();
+  try{await document.documentElement.requestFullscreen?.()}catch(e){}
+  keepAwake();countdown();
+});
+$('countdown').addEventListener('click',()=>{clearInterval(timer);state='setup';show('setup');sizePreview()});
+$('again').addEventListener('click',()=>{unlockAudio();countdown()});
+$('menu').addEventListener('click',()=>{state='setup';show('setup');sizePreview()});
+
+/* ---------- explosion ---------- */
+const fx=$('fx'),x=fx.getContext('2d');
+let parts=[],smoke=[],t0=0,W=0,H=0,dpr=1;
+function explode(){
+  if(state==='boom')return;
+  state='boom';show('boom');$('after').style.display='none';
+  dpr=Math.min(2,devicePixelRatio||1);W=fx.width=innerWidth*dpr;H=fx.height=innerHeight*dpr;
+  try{navigator.vibrate&&navigator.vibrate([1200,150,700])}catch(e){}
+  boomSound();
+  const cx=W/2,cy=H/2,M=Math.max(W,H);
+  parts=[];smoke=[];
+  for(let i=0;i<240;i++){
+    const a=Math.random()*6.283,s=Math.sqrt(Math.random())*M*.035;
+    parts.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1,d:.005+Math.random()*.012,r:(1+Math.random()*3)*dpr,h:15+Math.random()*40});
+  }
+  for(let i=0;i<40;i++){
+    const a=Math.random()*6.283,s=Math.random()*M*.006;
+    smoke.push({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:M*(.04+Math.random()*.06),g:M*.0015});
+  }
+  t0=performance.now();requestAnimationFrame(draw);
+  setTimeout(()=>{if(state==='boom')$('after').style.display='flex'},3500);
+}
+function draw(now){
+  if(state!=='boom')return;
+  const t=(now-t0)/1000,cx=W/2,cy=H/2,M=Math.max(W,H);
+  x.setTransform(1,0,0,1,0,0);
+  const sk=Math.max(0,1-t/1.6)*M*.035;
+  x.translate((Math.random()-.5)*sk,(Math.random()-.5)*sk);
+  if(t<.09)x.fillStyle='#fff';
+  else if(t<1.4){const q=1-t/1.4;x.fillStyle=`rgb(${30+170*q|0},${50*q|0},0)`}
+  else{const p=.5+.5*Math.sin(t*4);x.fillStyle=`rgb(${25+35*p|0},0,0)`}
+  x.fillRect(-60,-60,W+120,H+120);
+  if(t<2.4){
+    const r=M*.8*(1-Math.exp(-t*5))+1,a=Math.max(0,1-t/2.4);
+    const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0,`rgba(255,255,235,${a})`);g.addColorStop(.25,`rgba(255,225,90,${a})`);
+    g.addColorStop(.55,`rgba(255,110,20,${a*.9})`);g.addColorStop(.85,`rgba(170,25,0,${a*.6})`);
+    g.addColorStop(1,'rgba(60,0,0,0)');
+    x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
+  }
+  if(t<1){x.strokeStyle=`rgba(255,255,255,${1-t})`;x.lineWidth=M*.025*(1-t)+1;x.beginPath();x.arc(cx,cy,M*1.1*t,0,7);x.stroke()}
+  const sa=Math.min(1,t/.7)*Math.max(0,1-t/7)*.55;
+  if(sa>0)for(const p of smoke){
+    p.x+=p.vx;p.y+=p.vy;p.vx*=.98;p.vy=p.vy*.98-.04*dpr;p.r+=p.g;
+    x.fillStyle=`rgba(28,22,20,${sa})`;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill();
+  }
+  x.globalCompositeOperation='lighter';
+  for(const p of parts){
+    if(p.l<=0)continue;
+    p.x+=p.vx;p.y+=p.vy;p.vx*=.985;p.vy=p.vy*.985+.18*dpr;p.l-=p.d;
+    x.fillStyle=`hsla(${p.h},100%,${55+p.l*40}%,${Math.max(0,p.l)})`;
+    x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill();
+  }
+  x.globalCompositeOperation='source-over';
+  x.textAlign='center';x.textBaseline='middle';
+  const base=Math.min(W*.27,H*.22);
+  if(t>.12){
+    const s=Math.min(1,(t-.12)*4),fs=base*(1.7-.7*s);
+    x.font=`${fs}px 'Black Ops One',Impact,sans-serif`;
+    x.lineWidth=fs*.07;x.strokeStyle=`rgba(0,0,0,${s})`;x.fillStyle=`rgba(255,255,255,${s})`;
+    x.strokeText('BOUM',cx,cy-base*.2);x.fillText('BOUM',cx,cy-base*.2);
+  }
+  if(t>1.2){
+    const fs=Math.min(W*.11,H*.07);
+    x.font=`${fs}px 'Black Ops One',Impact,sans-serif`;
+    x.fillStyle=Math.floor(t*3)%2?'#fff':'#ff3b1f';
+    x.fillText('ÉLIMINÉ',cx,cy+base*.75);
+  }
+  requestAnimationFrame(draw);
+}
+
+document.fonts&&document.fonts.load("40px 'Black Ops One'").catch(()=>{});
+
+// Application installable + hors ligne
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('install').style.display='block'});
+$('install').addEventListener('click',async()=>{
+  if(!installEvt)return;installEvt.prompt();await installEvt.userChoice;installEvt=null;$('install').style.display='none';
+});
+addEventListener('appinstalled',()=>{$('install').style.display='none'});
+
+startCam();
+}
+</script>
+</body>
+</html>
