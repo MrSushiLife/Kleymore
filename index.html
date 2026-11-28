@@ -49,6 +49,26 @@ input[type=range]{width:100%;accent-color:#ff3b1f;height:32px}
 #tm.on{display:flex}
 #tm .meter{position:relative;left:auto;right:auto;bottom:auto;height:14px}
 #tmsg{font:400 34px/1.1 'Black Ops One',Impact,sans-serif;color:#ff3b1f;min-height:1.1em}
+#mcode{display:none;flex:none;flex-wrap:wrap;align-items:center;gap:4px 12px;background:#1b1e17;border:2px solid #2c3124;border-radius:12px;padding:10px 14px}
+#mcode.on{display:flex}
+#mcode>span:first-child{width:100%;font-size:13px;color:#9a9a8c}
+#mcodeVal{font:400 34px/1 'Black Ops One',Impact,sans-serif;color:#fff;letter-spacing:.06em}
+.lk{font-size:13px;color:#9a9a8c}.lk.ok{color:#7bd34a}
+#newCode{margin-left:auto;min-height:36px;border:0;background:none;color:#ff8a6b;font:600 14px Inter,sans-serif;text-decoration:underline}
+#toRemote{flex:none;min-height:48px;border:2px solid #ff3b1f;border-radius:12px;background:transparent;color:#ff8a6b;font:600 16px Inter,sans-serif}
+#remote{flex-direction:column;gap:14px;background:#0f110d;overflow-y:auto}
+#rback{align-self:flex-start;min-height:44px;border:0;background:none;color:#9a9a8c;font:600 15px Inter,sans-serif;padding:0}
+.rrow{display:flex;gap:8px}
+#rcode{flex:1;min-height:56px;border:2px solid #2c3124;border-radius:12px;background:#1b1e17;color:#fff;font:400 30px 'Black Ops One',Impact,sans-serif;letter-spacing:.12em;text-align:center;padding:0 8px}
+#rcode:focus{outline:none;border-color:#ff3b1f}
+#rgo{min-height:56px;padding:0 16px;border:0;border-radius:12px;background:#ff3b1f;color:#1a0500;font:600 16px Inter,sans-serif}
+#rstat{font-size:15px;color:#c9c7bd;min-height:3em}
+#rstat.armed{color:#ff3b1f;font-weight:600}
+#fire{--p:0;align-self:center;margin:auto 0;width:min(72vw,300px);aspect-ratio:1;border-radius:50%;border:0;padding:14px;flex:none;
+  background:conic-gradient(#fff calc(var(--p)*1turn),#3a120b 0);touch-action:none}
+#fire span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ff7a5c,#d41a00 60%,#7a0a00);color:#fff;font:400 22px/1.15 'Black Ops One',Impact,sans-serif;text-align:center;padding:16px;box-shadow:0 10px 30px #0008,inset 0 -8px 20px #0006}
+#fire:disabled span{background:#2c3124;color:#777;box-shadow:none}
 #dot{position:absolute;right:16px;bottom:16px;width:5px;height:5px;border-radius:50%;background:#5a0000;animation:blink 2s infinite}
 @keyframes blink{50%{opacity:.1}}
 #boom{background:#000;padding:0}
@@ -110,8 +130,35 @@ input[type=range]{width:100%;accent-color:#ff3b1f;height:32px}
       <button data-v="0">Non</button>
     </div>
   </div>
+  <div class="row">
+    <label>Déclenchement</label>
+    <div class="seg" data-k="trig">
+      <button data-v="motion" class="sel">Mouvement</button>
+      <button data-v="remote">À distance</button>
+      <button data-v="both">Les deux</button>
+    </div>
+  </div>
+  <div id="mcode">
+    <span>Code de la mine</span>
+    <strong id="mcodeVal">000 000</strong>
+    <span id="mlink" class="lk">Connexion…</span>
+    <button id="newCode">Nouveau code</button>
+  </div>
   <button id="test">Tester sur place (sans explosion)</button>
+  <button id="toRemote">Télécommande : faire sauter une autre mine</button>
   <button id="arm">ARMER</button>
+</section>
+
+<section id="remote" class="screen">
+  <button id="rback">← Retour</button>
+  <h1>TÉLÉCOMMANDE</h1>
+  <label for="rcode">Code affiché sur la mine</label>
+  <div class="rrow">
+    <input id="rcode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+    <button id="rgo">Connecter</button>
+  </div>
+  <p id="rstat">Entre le code de la mine puis connecte-toi.</p>
+  <button id="fire" disabled><span id="fireTxt">EN ATTENTE</span></button>
 </section>
 
 <section id="countdown" class="screen">
@@ -141,15 +188,19 @@ const S=document.createElement('canvas');S.width=64;S.height=48;
 const sctx=S.getContext('2d',{willReadFrequently:true});
 // part de pixels qui doivent changer pour déclencher, selon la sensibilité 1→10
 const FR=[.14,.10,.075,.055,.04,.03,.022,.015,.01,.006];
-let facing='user',delay=10,sens=6,light='off',anti=1,stream=null,prev=null,prevMean=0,state='setup',hits=0,frames=0,cool=0,tShow=0;
+let trig='motion',code='',rcodeSaved='',facing='user',delay=10,sens=6,light='off',anti=1,stream=null,prev=null,prevMean=0,state='setup',hits=0,frames=0,cool=0,tShow=0;
 let ac=null,wake=null,timer=null,noiseBuf=null,prevHot=null;const K=5;
 const LIGHT={off:'#000',red1:'#3a0000',red2:'#ff0000',white:'#ffffff'};
 
 try{const s=JSON.parse(localStorage.getItem('mine')||'{}');
   if(s.facing)facing=s.facing;if(s.delay)delay=s.delay;if(s.sens)sens=s.sens;
-  if(s.light)light=s.light;if(s.anti!==undefined)anti=s.anti;}catch(e){}
-const save=()=>{try{localStorage.setItem('mine',JSON.stringify({facing,delay,sens,light,anti}))}catch(e){}};
-const curOf=k=>({cam:facing,delay:String(delay),light,anti:String(anti)})[k];
+  if(s.light)light=s.light;if(s.anti!==undefined)anti=s.anti;
+  if(s.trig)trig=s.trig;if(s.code)code=s.code;if(s.rcode)rcodeSaved=s.rcode;}catch(e){}
+const newCode=()=>String(Math.floor(Math.random()*1e6)).padStart(6,'0');
+if(!/^\d{6}$/.test(code))code=newCode();
+const save=()=>{try{localStorage.setItem('mine',JSON.stringify({facing,delay,sens,light,anti,trig,code,rcode:rcodeSaved}))}catch(e){}};
+save();
+const curOf=k=>({cam:facing,delay:String(delay),light,anti:String(anti),trig})[k];
 for(const seg of document.querySelectorAll('.seg')){
   const cur=curOf(seg.dataset.k);
   for(const b of seg.children)b.classList.toggle('sel',b.dataset.v===cur);
@@ -170,7 +221,10 @@ function tuneExposure(){
 }
 $('sens').value=sens;$('sv').textContent=sens;
 
-function show(id){for(const s of document.querySelectorAll('.screen'))s.classList.toggle('on',s.id===id)}
+function show(id){
+  for(const s of document.querySelectorAll('.screen'))s.classList.toggle('on',s.id===id);
+  pubState();
+}
 function sizePreview(){pv.width=pv.clientWidth;pv.height=pv.clientHeight}
 addEventListener('resize',sizePreview);
 
@@ -258,7 +312,7 @@ function loop(){
         $('tlvl').style.width=p+'%';$('tlvl').classList.toggle('hot',p>=50);
         if(hits>=need){$('tmsg').textContent='DÉTECTÉ';tShow=12;beep(600,.12,.2);hits=0}
         else if(tShow>0&&--tShow===0)$('tmsg').textContent='';
-      }else if(hits>=need)explode();
+      }else if(hits>=need&&trig!=='remote')explode();
     }
   }
 }
@@ -272,6 +326,7 @@ for(const seg of document.querySelectorAll('.seg'))seg.addEventListener('click',
   else if(k==='delay')delay=+v;
   else if(k==='light'){light=v;tuneExposure()}
   else if(k==='anti')anti=+v;
+  else if(k==='trig'){trig=v;updateMineLink()}
   save();
 });
 $('sens').addEventListener('input',e=>{sens=+e.target.value;$('sv').textContent=sens;save()});
@@ -376,7 +431,7 @@ function explode(){
 }
 function draw(now){
   if(state!=='boom')return;
-  const t=(now-t0)/1000,cx=W/2,cy=H/2,M=Math.max(W,H);
+  const t=Math.max(0,(now-t0)/1000),cx=W/2,cy=H/2,M=Math.max(W,H);
   x.setTransform(1,0,0,1,0,0);
   const sk=Math.max(0,1-t/1.6)*M*.035;
   x.translate((Math.random()-.5)*sk,(Math.random()-.5)*sk);
@@ -434,6 +489,122 @@ $('install').addEventListener('click',async()=>{
 });
 addEventListener('appinstalled',()=>{$('install').style.display='none'});
 
+/* ---------- déclenchement à distance ----------
+   Les téléphones se parlent via deux relais MQTT publics en même temps (si l'un tombe, l'autre suffit).
+   Canal : kleymore/v1/<code>/cmd  (télécommande → mine)  et  .../state  (mine → télécommande, mémorisé). */
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+let libP=null,mineLink=null,remLink=null,seen=new Set();
+function loadMqtt(){
+  return libP||(libP=new Promise((ok,ko)=>{
+    if(window.mqtt)return ok();
+    const s=document.createElement('script');s.src='https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';
+    s.onload=ok;s.onerror=()=>{libP=null;s.remove();ko(new Error('lib'))};document.head.appendChild(s);
+  }));
+}
+function link(c,role,onMsg,onStatus){
+  const base='kleymore/v1/'+c+'/';
+  const clients=BROKERS.map(url=>{
+    const o={clientId:'ky-'+role+'-'+Math.random().toString(16).slice(2,10),clean:true,connectTimeout:6000,reconnectPeriod:2500,keepalive:20};
+    if(role==='mine')o.will={topic:base+'state',payload:'offline',qos:1,retain:true};
+    const cl=mqtt.connect(url,o);
+    cl.on('connect',()=>{cl.subscribe(base+(role==='mine'?'cmd':'state'),{qos:1});onStatus('up')});
+    cl.on('close',()=>onStatus('down'));cl.on('error',()=>{});
+    cl.on('message',(t,p)=>onMsg(String(p)));
+    return cl;
+  });
+  return{
+    up:()=>clients.some(x=>x.connected),
+    send:(sfx,msg,retain)=>clients.forEach(x=>{if(x.connected)x.publish(base+sfx,msg,{qos:1,retain:!!retain})}),
+    close:()=>clients.forEach(x=>{try{x.end(true)}catch(e){}})
+  };
+}
+
+// côté mine
+const mineState=()=>state==='armed'?'armed':state==='boom'?'boom':'ready';
+function pubState(){if(mineLink&&mineLink.up())mineLink.send('state',mineState(),true)}
+function setLinkLabel(){
+  const up=mineLink&&mineLink.up();
+  $('mlink').textContent=up?'● Connectée, prête pour la télécommande':'Connexion au réseau…';
+  $('mlink').classList.toggle('ok',!!up);
+}
+async function updateMineLink(){
+  $('mcodeVal').textContent=code.slice(0,3)+' '+code.slice(3);
+  $('mcode').classList.toggle('on',trig!=='motion');
+  if(trig==='motion'){
+    if(mineLink){mineLink.send('state','offline',true);mineLink.close();mineLink=null}
+    return;
+  }
+  if(mineLink)return;
+  setLinkLabel();
+  try{await loadMqtt()}catch(e){$('mlink').textContent='Pas de réseau : la télécommande ne marchera pas.';return}
+  if(trig==='motion'||mineLink)return;
+  mineLink=link(code,'mine',msg=>{
+    if(msg==='ping')return pubState();
+    if(msg.startsWith('boom')){
+      if(seen.has(msg))return;seen.add(msg); // le même ordre arrive par les deux relais
+      if(state==='armed')explode();else pubState();
+    }
+  },()=>{setLinkLabel();pubState()});
+}
+$('newCode').addEventListener('click',()=>{
+  if(mineLink){mineLink.send('state','offline',true);mineLink.close();mineLink=null}
+  code=newCode();save();updateMineLink();
+});
+
+// côté télécommande
+let remState='',fireT=0,fireRaf=0;
+function remShow(msg,armed){$('rstat').textContent=msg;$('rstat').classList.toggle('armed',!!armed)}
+function remRender(){
+  const up=remLink&&remLink.up();
+  const ok=up&&remState==='armed';
+  $('fire').disabled=!ok;
+  $('fireTxt').innerHTML=ok?'MAINTENIR<br>POUR FAIRE<br>SAUTER':remState==='boom'?'BOUM !':'EN ATTENTE';
+  if(!remLink)return;
+  if(!up)return remShow('Connexion au réseau…');
+  if(remState==='armed')return remShow('Mine ARMÉE. Maintiens le bouton pour la faire sauter.',true);
+  if(remState==='boom')return remShow('BOUM ! La mine a explosé. Elle doit être réarmée.');
+  if(remState==='ready')return remShow("Mine trouvée, mais pas encore armée. Appuie sur ARMER sur la mine.");
+  if(remState==='offline')return remShow('Mine hors ligne : vérifie qu’elle est en mode « À distance » ou « Les deux » et qu’elle a du réseau.');
+  remShow('Recherche de la mine '+$('rcode').value+'…');
+}
+async function remConnect(){
+  const c=$('rcode').value.replace(/\D/g,'');
+  if(c.length!==6)return remShow('Le code fait 6 chiffres.');
+  rcodeSaved=c;save();unlockAudio();keepAwake();
+  if(remLink){remLink.close();remLink=null}
+  remState='';remShow('Connexion…');
+  try{await loadMqtt()}catch(e){return remShow('Pas de réseau. Il faut la 4G ou le wifi sur les deux téléphones.')}
+  remLink=link(c,'remote',msg=>{remState=msg;remRender();if(msg==='boom')try{navigator.vibrate&&navigator.vibrate(400)}catch(e){}},
+    st=>{if(st==='up')remLink&&remLink.send('cmd','ping');remRender()});
+  remRender();
+}
+$('toRemote').addEventListener('click',()=>{$('rcode').value=rcodeSaved;state='remote';show('remote');remRender()});
+$('rback').addEventListener('click',()=>{
+  cancelAnimationFrame(fireRaf);if(remLink){remLink.close();remLink=null}
+  state='setup';show('setup');sizePreview();
+});
+$('rgo').addEventListener('click',remConnect);
+$('rcode').addEventListener('keydown',e=>{if(e.key==='Enter')remConnect()});
+$('rcode').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)});
+// appui long de 0,8 s pour éviter les déclenchements accidentels
+function fireStop(){cancelAnimationFrame(fireRaf);fireT=0;$('fire').style.setProperty('--p',0)}
+$('fire').addEventListener('pointerdown',e=>{
+  if($('fire').disabled)return;
+  e.preventDefault();fireT=performance.now();
+  const step=now=>{
+    const p=Math.min(1,(now-fireT)/800);$('fire').style.setProperty('--p',p);
+    if(p<1){fireRaf=requestAnimationFrame(step);return}
+    remLink.send('cmd','boom:'+Date.now()+Math.random().toString(16).slice(2,6));
+    try{navigator.vibrate&&navigator.vibrate([80,40,200])}catch(err){}
+    beep(220,.25,.25);remShow('Ordre envoyé…',true);fireT=0;
+    setTimeout(()=>$('fire').style.setProperty('--p',0),400);
+  };
+  fireRaf=requestAnimationFrame(step);
+});
+for(const ev of ['pointerup','pointerleave','pointercancel'])$('fire').addEventListener(ev,()=>{if(fireT)fireStop()});
+$('fire').addEventListener('contextmenu',e=>e.preventDefault());
+
+updateMineLink();
 startCam();
 }
 </script>
